@@ -1,0 +1,28 @@
+{
+  "name": "hwf-expiry-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Expiry Tracker: a free Hoagie Work Force tool.",
+  "scripts": {
+    "test": "node --test tests/",
+    "bundle": "node tools/bundle.js",
+    "build-ai": "node tools/build_ai.js"
+  },
+  "hwf": {
+    "title": "Expiry Tracker",
+    "gsName": "ExpiryTracker.gs",
+    "bundle": [
+      "Core.js",
+      "Sample.js",
+      "Sheet.js"
+    ],
+    "menu": [
+      "setUp",
+      "refresh",
+      "sendNoticesNow",
+      "loadSampleData",
+      "turnOff"
+    ]
+  },
+  "license": "MIT"
+}
