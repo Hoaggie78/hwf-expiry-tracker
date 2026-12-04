@@ -28,7 +28,7 @@ test('today\'s reminders: holders at 30 and 14 days, you on the day and once aft
     ['admin@redwoodelectric.example', 'Your general liability insurance expires January 1, 2027'],
     ['me', 'Expires today: Our company, Vehicle registration'],
   ]);
-  assert.match(plan[1].body, /^Hi Redwood,\n\nOur records show your Workers' comp insurance #WC-88812 expires on December 17, 2026 \(14 days from now\)\. Please email the new one to me@example\.com\./);
+  assert.match(plan[1].body, /^Hello,\n\nOur records show your workers' comp insurance #WC-88812 expires on December 17, 2026 \(14 days from now\)\. Please email the new one to me@example\.com\./);
   assert.match(plan[1].body, /Sample Builders$/);
 });
 

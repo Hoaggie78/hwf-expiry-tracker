@@ -84,13 +84,13 @@ function noticePlan(docRows, today, warn, sent, owner) {
       if (!d.remind || !d.email || sent[key] || !inWindow) return;
       out.push({ key: key, to: d.email, toOwner: false,
         subject: 'Your ' + d.what.toLowerCase() + ' expires ' + nice,
-        body: 'Hi ' + (d.who.split(/\s+/)[0] || 'there') + ',\n\nOur records show your ' + label + ' expires on ' + nice + ' (' + left + ' day' + (left === 1 ? '' : 's') + ' from now). ' + ask + '\n\nThank you!\n' + (owner.name || '') });
+        body: 'Hello,\n\nOur records show your ' + label.charAt(0).toLowerCase() + label.slice(1) + ' expires on ' + nice + ' (' + left + ' day' + (left === 1 ? '' : 's') + ' from now). ' + ask + '\n\nThank you!\n' + (owner.name || '') });
     });
     var dayKey = d.row + '|' + d.expires + '|due';
     if (left <= 0 && !sent[dayKey]) {
       out.push({ key: dayKey, to: owner.email || '', toOwner: true,
         subject: (left === 0 ? 'Expires today: ' : 'EXPIRED: ') + d.who + ', ' + d.what,
-        body: d.who + '\'s ' + label + (left === 0 ? ' expires today' : ' expired on ' + nice + ' (' + (-left) + ' days ago)') + '.\n' + (d.link ? 'Document: ' + d.link + '\n' : '') + (d.notes ? 'Notes: ' + d.notes + '\n' : '') + '\nCheck you have a current one before they work or the document is needed.' });
+        body: d.who + '\'s ' + label + (left === 0 ? ' expires today' : ' expired on ' + nice + ' (' + (-left) + ' days ago)') + '.\n' + (d.link ? 'Document: ' + d.link + '\n' : '') + (d.notes ? 'Notes: ' + d.notes + '\n' : '') + '\nMake sure there is a current one on file, or renew it if it is yours.' });
     }
   });
   return out;

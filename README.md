@@ -81,7 +81,7 @@ An expired certificate on a job site, or an expired health permit at inspection,
 
 > **Your workers' comp insurance expires December 17, 2026**
 >
-> Hi Redwood, our records show your Workers' comp insurance #WC-88812 expires on December 17, 2026 (14 days from now). Please email the new one to office@example.com. Thank you! Sample Builders
+> Hello, our records show your workers' comp insurance #WC-88812 expires on December 17, 2026 (14 days from now). Please email the new one to office@example.com. Thank you! Sample Builders
 
 ---
 
@@ -128,6 +128,7 @@ No coding. Every step says exactly what to click.
 | You got two reminders for one document | The row's position changed (rows inserted above it), so it looked new. | Harmless. Add new rows at the bottom. |
 | No **Expiry tracker** menu | Not reloaded, or script not saved. | Reload; check Extensions → Apps Script. |
 | "Google hasn't verified this app" | Normal for your own script. | **Advanced → Go to … (unsafe)**, tick **Select all**, **Continue**. |
+| "Authorisation required" again, on a later menu item | Not every permission was ticked the first time, so Google asks for the missing one when it's first needed. | Click **OK** and **Continue**, then run the menu item again. It stops once all permissions are given. |
 
 Still stuck? Email **contact@hoagieworkforce.com** or call or text **(707) 502-2302**.
 
