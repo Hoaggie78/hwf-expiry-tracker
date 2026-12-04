@@ -19,6 +19,7 @@ function onOpen() {
     .addItem('Set up (first time)', 'setUp')
     .addItem('Refresh status', 'refresh')
     .addItem('Make today\'s reminders now', 'sendNoticesNow')
+    .addItem('Bring in certificate rows', 'importCertificates')
     .addSeparator()
     .addItem('Load sample documents (demo)', 'loadSampleData')
     .addItem('Turn off the morning run', 'turnOff')
@@ -40,6 +41,8 @@ function setUp() {
   d.getRange('H2:H').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['yes', 'no']).build());
   d.getRange('D2:D').setNumberFormat('yyyy-mm-dd');
   sheet_('Status');
+  var ci = header_('Certificate import', COI_HEADERS, [200, 200, 160, 130, 100, 100, 120, 110, 200, 160, 160, 90, 220]);
+  if (ci.getLastRow() < 2) ci.getRange(2, 1).setNote('Paste rows here from the Expiry Tracker helper in Claude or ChatGPT (one row per policy on a certificate), then Expiry tracker > Bring in certificate rows. Check every date and limit against the certificate.');
   var first = SpreadsheetApp.getActive().getSheetByName('Sheet1');
   if (first && first.getLastRow() < 1) SpreadsheetApp.getActive().deleteSheet(first);
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'morningRun') ScriptApp.deleteTrigger(t); });
@@ -144,4 +147,25 @@ function turnOff() {
 function sheet_(name) {
   var ss = SpreadsheetApp.getActive();
   return ss.getSheetByName(name) || ss.insertSheet(name);
+}
+
+/** Certificate import tab → Documents: adds new policies, updates renewals, then clears the import rows. */
+function importCertificates() {
+  var ui = SpreadsheetApp.getUi();
+  if (sheet_('Settings').getLastRow() < 2) setUp();
+  var ci = sheet_('Certificate import');
+  var coi = ci.getLastRow() < 2 ? [] : ci.getRange(2, 1, ci.getLastRow() - 1, COI_HEADERS.length).getValues();
+  if (!coi.some(function (r) { return String(r[0] || r[3] || '').trim(); })) {
+    ui.alert('The Certificate import tab is empty. Ask the Expiry Tracker helper in Claude or ChatGPT to read a certificate, paste its rows under the headings, then try again.');
+    return;
+  }
+  var d = sheet_('Documents');
+  var res = importCertificate(coi, rows_('Documents', DOC_HEADERS.length));
+  if (d.getLastRow() > 1) d.getRange(2, 1, d.getLastRow() - 1, DOC_HEADERS.length).clearContent();
+  if (res.rows.length) d.getRange(2, 1, res.rows.length, DOC_HEADERS.length).setValues(res.rows);
+  if (!res.problems.length) ci.getRange(2, 1, ci.getLastRow() - 1, COI_HEADERS.length).clearContent();
+  refresh_();
+  ui.alert(res.added + ' new, ' + res.updated + ' updated on Documents.' +
+    (res.problems.length ? '\n\nNot brought in (the rows stay on the import tab):\n' + res.problems.join('\n') : '') +
+    '\n\nAdd each one\'s email on Documents if you want reminders sent to them.');
 }

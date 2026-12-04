@@ -20,6 +20,7 @@
       "setUp",
       "refresh",
       "sendNoticesNow",
+      "importCertificates",
       "loadSampleData",
       "turnOff"
     ]

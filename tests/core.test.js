@@ -61,3 +61,21 @@ test('rows without a readable date are reported, not crashed on', () => {
   assert.match(r.problems[0], /Documents row 2 \(A, Permit\): no expiry date/);
   assert.equal(C.normalizeDate('12/31/26'), '2026-12-31');
 });
+
+test('certificate import: one row per policy, plain notes, renewals update instead of duplicating', () => {
+  const coi = [
+    ['Redwood Electric', 'Commercial General Liability', 'Example Mutual', 'GL-77001', '01/01/2026', '01/01/2027', '1000000', '2000000', '', 'Yes, Sample Builders', 'Sample Builders', '1', ''],
+    ['Redwood Electric', "Workers' Compensation", 'State Fund (example)', 'WC-90001', '2026-03-01', '2027-03-01', '', '', 'E.L. each accident $1,000,000', 'No', '', '1', 'https://drive.example/coi'],
+    ['Redwood Electric', 'Automobile Liability', 'Example Auto', 'AU-5', '2026-02-01', '', '', '', '', '', '', '1', ''],
+  ];
+  const existing = [['Redwood Electric (sample)', 'General liability insurance', 'GL-77001', '2026-01-01', 'admin@redwood.example', 'old notes', '', 'yes']];
+  const r = C.importCertificate(coi, existing);
+  assert.deepEqual([r.added, r.updated], [1, 1]);
+  assert.equal(r.rows[0][3], '2027-01-01', 'renewal updates the expiry date');
+  assert.equal(r.rows[0][4], 'admin@redwood.example', 'keeps the email already on file');
+  assert.equal(r.rows[0][5], 'Insurer: Example Mutual. Each occurrence $1,000,000, Aggregate $2,000,000. Additional insured: Yes, Sample Builders. Effective 2026-01-01. From the certificate, page 1');
+  assert.deepEqual(r.rows[1].slice(0, 4), ['Redwood Electric', "Workers' comp insurance", 'WC-90001', '2027-03-01']);
+  assert.equal(r.rows[1][6], 'https://drive.example/coi');
+  assert.match(r.problems[0], /AU-5|Redwood Electric.*expiry date is missing/);
+  assert.equal(C.coiType('Umbrella / excess'), 'Other');
+});

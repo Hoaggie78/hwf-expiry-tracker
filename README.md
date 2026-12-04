@@ -137,6 +137,8 @@ Still stuck? Email **contact@hoagieworkforce.com** or call or text **(707) 502-2
 
 **Does it cost anything?** No.
 
+**Can the AI read a certificate for me?** Yes. Give the certificate to the free helper (section 9); it returns one row per policy. Paste them into the **Certificate import** tab, check them against the certificate, then **Expiry tracker → Bring in certificate rows**. New policies are added and renewals update the existing row.
+
 **Can subs upload their certificate?** Make a Google Form with a file upload question, and paste its link into **Link where they send the new one**. Reminders will include it.
 
 **What about my own business license and permits?** Add them with **Remind them? = no**. You'll get the note on the day, and they show on Status.

@@ -103,6 +103,62 @@ function noticePlan(docRows, today, warn, sent, owner) {
   return out;
 }
 
+/* ---- Certificate import (from a certificate of insurance read by the AI helper or the office AI box) ---- */
+var COI_HEADERS = ['Insured', 'Policy type', 'Insurer', 'Policy number', 'Effective', 'Expires', 'Each occurrence', 'Aggregate', 'Other limits', 'Additional insured', 'Certificate holder', 'Source page', 'Document link'];
+
+/** Policy type as written on a certificate → one of TYPES. */
+function coiType(t) {
+  var s = String(t || '').toLowerCase();
+  if (/general liab|\bcgl\b|commercial general/.test(s)) return 'General liability insurance';
+  if (/workers|work comp|\bwc\b/.test(s)) return 'Workers\' comp insurance';
+  if (/auto/.test(s)) return 'Auto insurance';
+  return 'Other';
+}
+
+function money(v) {
+  var n = String(v || '').replace(/[^0-9.]/g, '');
+  if (!n) return '';
+  return '$' + Number(n).toLocaleString('en-US');
+}
+
+/**
+ * Turns certificate rows (COI_HEADERS order) into Documents rows and merges them with the existing list.
+ * A policy already on the list (same policy number, or same insured + type) is updated with the new dates and limits;
+ * its email, link and "Remind them?" are kept. Returns { rows, added, updated, problems }.
+ */
+function importCertificate(coiRows, docRows) {
+  var docs = (docRows || []).map(function (r) { return r.slice(); });
+  var added = 0, updated = 0, problems = [];
+  (coiRows || []).forEach(function (c, i) {
+    var insured = String(c[0] || '').trim(), num = String(c[3] || '').trim(), exp = normalizeDate(c[5]);
+    if (!insured && !num) return;
+    if (!exp) { problems.push('Certificate row ' + (i + 2) + ' (' + (insured || num) + '): the expiry date is missing or unreadable. Check the certificate.'); return; }
+    var type = coiType(c[1]);
+    var limits = [c[6] ? 'Each occurrence ' + money(c[6]) : '', c[7] ? 'Aggregate ' + money(c[7]) : '', String(c[8] || '').trim()].filter(Boolean).join(', ');
+    var ai = String(c[9] || '').trim();
+    var notes = [String(c[2] || '').trim() ? 'Insurer: ' + String(c[2]).trim() : '', limits,
+      ai ? 'Additional insured: ' + ai : '', normalizeDate(c[4]) ? 'Effective ' + normalizeDate(c[4]) : '',
+      String(c[11] || '').trim() ? 'From the certificate, page ' + String(c[11]).trim() : 'From the certificate'].filter(Boolean).join('. ');
+    var link = String(c[12] || '').trim();
+    var at = -1;
+    docs.forEach(function (d, j) {
+      if (at >= 0) return;
+      var sameNum = num && String(d[2] || '').trim().toLowerCase() === num.toLowerCase();
+      var sameWhoType = String(d[0] || '').trim().toLowerCase() === insured.toLowerCase() && String(d[1] || '').trim() === type;
+      if (sameNum || sameWhoType) at = j;
+    });
+    if (at >= 0) {
+      var d = docs[at];
+      d[2] = num || d[2]; d[3] = exp; d[5] = notes; if (link) d[6] = link;
+      updated++;
+    } else {
+      docs.push([insured, type, num, exp, '', notes, link, 'yes']);
+      added++;
+    }
+  });
+  return { rows: docs, added: added, updated: updated, problems: problems };
+}
+
 function niceDate(d) {
   var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var p = d.split('-').map(Number);
@@ -110,7 +166,7 @@ function niceDate(d) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { DOC_HEADERS: DOC_HEADERS, STATUS_HEADERS: STATUS_HEADERS, TYPES: TYPES, statusList: statusList, statusRows: statusRows, noticePlan: noticePlan, normalizeDate: normalizeDate };
+  module.exports = { COI_HEADERS: COI_HEADERS, importCertificate: importCertificate, coiType: coiType, DOC_HEADERS: DOC_HEADERS, STATUS_HEADERS: STATUS_HEADERS, TYPES: TYPES, statusList: statusList, statusRows: statusRows, noticePlan: noticePlan, normalizeDate: normalizeDate };
 }
 
 // ===== Sample.js =====
@@ -160,6 +216,7 @@ function onOpen() {
     .addItem('Set up (first time)', 'setUp')
     .addItem('Refresh status', 'refresh')
     .addItem('Make today\'s reminders now', 'sendNoticesNow')
+    .addItem('Bring in certificate rows', 'importCertificates')
     .addSeparator()
     .addItem('Load sample documents (demo)', 'loadSampleData')
     .addItem('Turn off the morning run', 'turnOff')
@@ -181,6 +238,8 @@ function setUp() {
   d.getRange('H2:H').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['yes', 'no']).build());
   d.getRange('D2:D').setNumberFormat('yyyy-mm-dd');
   sheet_('Status');
+  var ci = header_('Certificate import', COI_HEADERS, [200, 200, 160, 130, 100, 100, 120, 110, 200, 160, 160, 90, 220]);
+  if (ci.getLastRow() < 2) ci.getRange(2, 1).setNote('Paste rows here from the Expiry Tracker helper in Claude or ChatGPT (one row per policy on a certificate), then Expiry tracker > Bring in certificate rows. Check every date and limit against the certificate.');
   var first = SpreadsheetApp.getActive().getSheetByName('Sheet1');
   if (first && first.getLastRow() < 1) SpreadsheetApp.getActive().deleteSheet(first);
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'morningRun') ScriptApp.deleteTrigger(t); });
@@ -285,4 +344,25 @@ function turnOff() {
 function sheet_(name) {
   var ss = SpreadsheetApp.getActive();
   return ss.getSheetByName(name) || ss.insertSheet(name);
+}
+
+/** Certificate import tab → Documents: adds new policies, updates renewals, then clears the import rows. */
+function importCertificates() {
+  var ui = SpreadsheetApp.getUi();
+  if (sheet_('Settings').getLastRow() < 2) setUp();
+  var ci = sheet_('Certificate import');
+  var coi = ci.getLastRow() < 2 ? [] : ci.getRange(2, 1, ci.getLastRow() - 1, COI_HEADERS.length).getValues();
+  if (!coi.some(function (r) { return String(r[0] || r[3] || '').trim(); })) {
+    ui.alert('The Certificate import tab is empty. Ask the Expiry Tracker helper in Claude or ChatGPT to read a certificate, paste its rows under the headings, then try again.');
+    return;
+  }
+  var d = sheet_('Documents');
+  var res = importCertificate(coi, rows_('Documents', DOC_HEADERS.length));
+  if (d.getLastRow() > 1) d.getRange(2, 1, d.getLastRow() - 1, DOC_HEADERS.length).clearContent();
+  if (res.rows.length) d.getRange(2, 1, res.rows.length, DOC_HEADERS.length).setValues(res.rows);
+  if (!res.problems.length) ci.getRange(2, 1, ci.getLastRow() - 1, COI_HEADERS.length).clearContent();
+  refresh_();
+  ui.alert(res.added + ' new, ' + res.updated + ' updated on Documents.' +
+    (res.problems.length ? '\n\nNot brought in (the rows stay on the import tab):\n' + res.problems.join('\n') : '') +
+    '\n\nAdd each one\'s email on Documents if you want reminders sent to them.');
 }
